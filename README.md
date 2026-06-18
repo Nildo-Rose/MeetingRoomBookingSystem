@@ -91,8 +91,20 @@ Start the backend before the frontend.
 ## Running Tests
 
 ```bash
-dotnet test
+dotnet test tests/RoomBooking.Application.Tests/RoomBooking.Application.Tests.csproj
 ```
+
+Or build and test the full solution:
+
+```bash
+dotnet test RoomBooking.sln
+```
+
+or
+
+## Command to run the back-end
+$env:PATH = "C:\Program Files\dotnet;" + $env:PATH; dotnet run --project src/RoomBooking.Api/RoomBooking.Api.csproj
+
 
 Unit tests cover:
 
@@ -142,6 +154,64 @@ This section documents the main implementation decisions and where the behaviour
 3. **No auth** — Per challenge scope; a single office and seeded rooms only.
 4. **OpenStreetMap over Google Maps** — Free, no API key, suitable for local run and submission review.
 5. **Client-driven expiry with server backup** — The UI triggers removal when the countdown ends; the API also purges expired rows so the queue stays accurate without an open browser.
+
+## Bonus: Tags, Branching Strategy & Automated Builds
+
+### Branching strategy
+
+A lightweight GitFlow-style workflow:
+
+| Branch | Purpose |
+|--------|---------|
+| `main` | Stable, release-ready code |
+| `develop` | Integration branch for ongoing work |
+| `feature/*` | New features (e.g. `feature/booking-countdown`) |
+| `release/*` | Release preparation and fixes before tagging |
+
+**Typical flow:**
+
+1. Branch from `develop`: `git checkout -b feature/my-feature develop`
+2. Commit changes and open a pull request into `develop`
+3. Merge to `develop` when CI passes
+4. Merge `develop` → `main` when ready for a release
+5. Tag the release on `main` (see below)
+
+### Tags
+
+Releases are marked with [semantic versioning](https://semver.org/) tags on `main`:
+
+| Tag | Meaning |
+|-----|---------|
+| `v1.0.0` | Initial submission release |
+| `v1.1.0` | New features, backward compatible |
+| `v1.0.1` | Bug fixes only |
+
+**Create and push a tag:**
+
+```bash
+git tag -a v1.0.0 -m "Initial submission release"
+git push origin v1.0.0
+```
+
+**List tags:**
+
+```bash
+git tag -l
+```
+
+### Automated builds (CI)
+
+GitHub Actions runs on every push and pull request to `main` or `develop`, and on version tags (`v*`).
+
+Workflow file: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+
+| Job | What it does |
+|-----|----------------|
+| **Backend build & test** | `dotnet restore`, `dotnet build`, `dotnet test` (12 unit tests) |
+| **Frontend build** | `npm ci`, `npm run build` (Vue production build) |
+| **Release build** | On tag push only — publishes API artifact for download |
+
+View build status on GitHub: **Actions** tab on the repository.
 
 ## Assumptions
 
