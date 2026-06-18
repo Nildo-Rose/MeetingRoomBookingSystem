@@ -27,6 +27,21 @@ RoomBooking/
 - Clear user feedback for success, validation, and error states
 - Swagger/OpenAPI documentation at `/swagger`
 
+## Nice to Have
+
+These extras go beyond the core challenge requirements:
+
+| Feature | Description |
+|---------|-------------|
+| **Live expiry countdown** | Each booking card shows a ticking timer (`Ends in Xh Xm Xs`) with colour-coded urgency (green → amber → red). |
+| **Auto-remove expired bookings** | When a booking’s end time passes, it is permanently removed from the queue via `POST /api/bookings/{id}/expire`. |
+| **Background cleanup** | A hosted service purges expired bookings every 30 seconds, even when no browser is open. |
+| **Office map** | OpenStreetMap (Leaflet) with pins for the Sandton office and each meeting room; highlighted pin follows room filter/selection. |
+| **In-progress indicator** | Active meetings show an “In progress” badge while the current time is within the booking window. |
+| **Toast notifications** | Success and error banners with detail (room name and location on create/update). |
+| **Form validation styling** | Invalid fields get red borders, a summary banner, and a shake animation on submit. |
+| **Room location** | Location text on rooms, bookings, map popups, and success messages. |
+
 ## Prerequisites
 
 - [.NET 7 SDK](https://dotnet.microsoft.com/download)
@@ -58,6 +73,7 @@ The API runs at `http://localhost:5237` by default.
 | POST | `/api/bookings` | Create a booking |
 | PUT | `/api/bookings/{id}` | Update a booking |
 | DELETE | `/api/bookings/{id}` | Cancel a booking (soft delete) |
+| POST | `/api/bookings/{id}/expire` | Hard-delete a booking after its end time (nice to have) |
 
 ## Running the Frontend
 
@@ -115,14 +131,17 @@ This section documents the main implementation decisions and where the behaviour
 | **Date/time display** | `utils/datetime.ts` | Keeps entered times consistent between form, API, and list (no timezone shift). |
 | **User feedback** | `ToastNotification.vue` | Success and error toasts with title, detail (room + location), and dismiss button. |
 | **Location & map** | `RoomMap.vue`, `constants/office.ts` | OpenStreetMap via Leaflet. Room pins at Sandton office coordinates; highlighted pin follows room selection/filter. |
-| **UI layout** | `App.vue`, `BookingList.vue` | Office header, room filter, office map, create/edit form, and booking list with location and actions. |
+| **Expiry countdown** | `BookingList.vue`, `utils/countdown.ts`, `useBookingExpiry.ts` | Live per-booking timer until end time; calls expire API when countdown reaches zero. |
+| **Auto-expiry (API)** | `BookingService`, `ExpiredBookingCleanupService` | Hard-deletes past bookings on list fetch, via expire endpoint, and on a 30-second background timer. |
+| **UI layout** | `App.vue`, `BookingList.vue` | Office header, room filter, office map, create/edit form, and booking list with countdown, location, and actions. |
 
 ### Key design choices
 
 1. **API-first** — The Vue app is a thin client; all rules are enforced on the API so another frontend could be swapped in.
-2. **Soft delete for cancel** — Cancelled bookings disappear from the schedule and no longer block overlaps.
+2. **Soft delete for cancel, hard delete for expiry** — User cancel sets `IsCancelled = true`. Expired bookings are permanently removed to free the slot.
 3. **No auth** — Per challenge scope; a single office and seeded rooms only.
 4. **OpenStreetMap over Google Maps** — Free, no API key, suitable for local run and submission review.
+5. **Client-driven expiry with server backup** — The UI triggers removal when the countdown ends; the API also purges expired rows so the queue stays accurate without an open browser.
 
 ## Assumptions
 
@@ -136,7 +155,7 @@ This section documents the main implementation decisions and where the behaviour
 
 - SQLite is used for simple local persistence rather than a production database
 - Cancellation is implemented as a soft delete; cancelled bookings are excluded from listings and conflict checks
-- No recurring bookings, notifications, or real-time updates
+- No recurring bookings or email/push notifications (UI toasts and live countdown only)
 - OpenStreetMap (Leaflet) for maps — no Google API key required
 - Frontend validation mirrors core backend rules but the API remains the source of truth
 
